@@ -5,44 +5,38 @@ class Tilde < Formula
   license "GPL-3.0-only"
 
   # Pre-built binary distribution — all libraries and data files are bundled.
-  # No compilation required, so no build-time dependencies.
+  # No compilation required, so no extra Homebrew dependencies.
   #
   # IMPORTANT ARCHITECTURE NOTE:
   # tilde.real is built with @executable_path/libs/ for all its dylib references.
-  # The entire package must live together under libexec/tilde/ so that the
-  # relative paths stay intact. We then symlink the launcher into bin/.
+  # The entire package lives under libexec/tilde/ so the relative paths stay intact.
+  # A thin wrapper script in bin/ sets the required environment variables.
   #
   on_arm do
     url "https://github.com/dflynnwit/tilde/releases/download/v1.1.4-macos-standalone-v4/tilde-v1.1.4-macos-standalone-v4-dirty-macos-arm64.tar.gz"
     sha256 "7a3798bf231a8d2acd1a0f12e4b01445954e9cff126ba91221d868977a987f71"
   end
 
-  # No Homebrew dependencies needed: all dylibs (libtranscript, libt3widget,
-  # libunistring, pcre2, etc.) are bundled in libs/ and data files in data/.
-
   def install
-    # Find the package directory inside the tarball
-    pkg_dir = Dir["tilde-*"].first
-    raise "Could not find package directory in tarball" unless pkg_dir
+    # Homebrew extracts the tarball and sets the CWD to the extracted
+    # inner directory, so files are directly accessible here.
+    libexec_dir = libexec/"tilde"
+    libexec_dir.mkpath
 
-    # Install everything under libexec/tilde/ to preserve the relative layout:
-    #   libexec/tilde/tilde.real   <-- the binary (uses @executable_path/libs/)
-    #   libexec/tilde/libs/        <-- bundled dylibs
-    #   libexec/tilde/data/        <-- base.config, transcript/*.ltc, t3key/*
-    (libexec/"tilde").install Dir["#{pkg_dir}/*"]
+    # Copy the entire package (binary, libs, data) into libexec/tilde/
+    libexec_dir.install "tilde.real"
+    libexec_dir.install "libs"
+    libexec_dir.install "data"
 
-    # Strip quarantine from all bundled files so macOS Gatekeeper does not
-    # block dynamic loading of .ltc plugin bundles.
-    system "xattr", "-dr", "com.apple.quarantine", "#{libexec}/tilde" rescue nil
+    # Strip Gatekeeper quarantine so .ltc plugin bundles load without blocking
+    system "xattr", "-dr", "com.apple.quarantine", libexec_dir.to_s rescue nil
 
-    # Write a thin wrapper in bin/ that sets env vars using absolute paths
-    # and delegates to the real launcher inside libexec.
-    # We write our own rather than symlinking, because the libexec launcher
-    # uses dirname-based path detection which would resolve to libexec on symlink.
+    # Write a thin wrapper in bin/ using absolute paths.
+    # NOTE: we cannot simply symlink the inner 'tilde' launcher because
+    # the dirname-based path detection would break; absolute paths are reliable.
     (bin/"tilde").write <<~BASH
       #!/bin/bash
       TILDE_HOME="#{libexec}/tilde"
-      # Ensure quarantine is cleared (in case it was re-applied)
       xattr -dr com.apple.quarantine "$TILDE_HOME" 2>/dev/null
       export TILDE_DATADIR="$TILDE_HOME/data"
       export T3KEY_DATABASE_PATH="$TILDE_HOME/data/t3key"
@@ -54,7 +48,6 @@ class Tilde < Formula
   end
 
   test do
-    # Smoke test: --version should exit cleanly
     assert_match "Tilde", shell_output("#{bin}/tilde --version 2>&1")
   end
 end
