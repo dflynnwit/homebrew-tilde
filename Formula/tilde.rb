@@ -13,8 +13,8 @@ class Tilde < Formula
   # A thin wrapper script in bin/ sets the required environment variables.
   #
   on_arm do
-    url "https://github.com/dflynnwit/tilde/releases/download/v1.1.4-macos-standalone-v4/tilde-v1.1.4-macos-standalone-v4-dirty-macos-arm64.tar.gz"
-    sha256 "7a3798bf231a8d2acd1a0f12e4b01445954e9cff126ba91221d868977a987f71"
+    url "https://github.com/dflynnwit/tilde/releases/download/v1.1.4-macos-stable/tilde-v1.1.4-macos-stable-macos-arm64.tar.gz"
+    sha256 "7462fb38f3be878badc3f43f6404ad4981af37b75a83bbdc738d86e936c94df7"
   end
 
   def install
